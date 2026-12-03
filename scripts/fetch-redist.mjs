@@ -38,6 +38,9 @@ const OMR = [
 
 const files = withOmr ? [...ENGINE, ...OMR] : ENGINE;
 const MAX_TRY = 6;
+// 半截文件不能落在 public/ 里：vite 会把 public/ 整个拷进打包产物，`.part` 会跟着发到线上。
+// 暂存放 out/（不入库、也不进 dist），下完再改名进 public/redist/。
+const stage = join(root, "out/redist-part");
 
 /** 一趟传输：从 `.part` 现有长度续传（Range），返回实际写下的字节数。
  *  大文件在慢网上会卡住几十秒不动，靠空闲超时中断后再来一趟，比一趟等到底可靠。 */
@@ -84,8 +87,8 @@ function transfer(rel, tmp) {
   });
 }
 
-/** 一个文件：先写 `.part`，完整了再改名（半截文件被 vite 服务出去比没有更糟）。
- *  中断了就带着已有的 `.part` 续传，最多 MAX_TRY 趟。 */
+/** 一个文件：先写暂存的 `.part`，完整了再改名进 `public/`。
+ *  中断了就带着已有的半截文件续传，最多 MAX_TRY 趟。 */
 async function download(rel) {
   const dest = join(root, "public", rel);
   if (!force && existsSync(dest) && statSync(dest).size > 0) {
@@ -93,7 +96,10 @@ async function download(rel) {
     return;
   }
   mkdirSync(dirname(dest), { recursive: true });
-  const tmp = `${dest}.part`;
+  // 早版本把半截文件写在 `public/x.wasm.part` 里：有就接着用它，下完一起清掉，免得跟着打包发出去
+  const legacy = `${dest}.part`;
+  const tmp = existsSync(join(stage, rel)) || !existsSync(legacy) ? join(stage, rel) : legacy;
+  mkdirSync(dirname(tmp), { recursive: true });
   for (let attempt = 1; attempt <= MAX_TRY; attempt++) {
     try {
       const r = await transfer(rel, tmp);
