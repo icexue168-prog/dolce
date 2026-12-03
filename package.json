@@ -37,6 +37,7 @@
     "release": "bash scripts/release.sh",
     "build:cli": "vite build --config vite.cli.config.ts",
     "build:wasm": "node scripts/build-wasm.mjs",
+    "fetch:wasm": "node scripts/fetch-redist.mjs",
     "gen:types": "cd crates && cargo test -q --features ts -p dolce-model export_bindings",
     "build:native": "cargo build --release --manifest-path native/textmeasure/Cargo.toml && node native/textmeasure/install.mjs",
     "pack:cli": "node scripts/pack-cli.mjs",

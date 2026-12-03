@@ -206,6 +206,32 @@ In the lyrics, CJK characters take one note each and need no spaces. Latin words
 
 ## Development
 
+**Just want to run the UI** (no Rust toolchain needed):
+
+```bash
+npm install
+npm run fetch:wasm          # download prebuilt wasm (the jianpu engine, ~8 MB)
+npm run dev                 # open http://localhost:5173
+```
+
+To try **image / PDF recognition** as well, fetch the extra bundle (~27 MB):
+
+```bash
+npm run fetch:wasm -- --with-omr
+```
+
+`fetch:wasm` pulls artifacts built from the same source from the live site's `redist/` (GitHub Pages)
+into `public/redist/` (not tracked by git). Re-run it after switching source versions; add `--force`
+to re-download, or `DOLCE_REDIST_BASE=<url>` to use another mirror.
+
+**To work on the Rust side** (model, engraving, recognition) you need the Rust toolchain:
+
+```bash
+npm install
+npm run build:wasm          # build wasm locally (needs cargo + wasm32-unknown-unknown + matching wasm-bindgen-cli)
+npm run dev
+```
+
 The developer docs are in Chinese:
 - Tech stack, build commands, layering and module map: [docs/架构.md](docs/架构.md)
 - Requirements and per-module pages: [docs/](docs/)

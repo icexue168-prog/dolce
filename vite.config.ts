@@ -1,5 +1,5 @@
 import { defineConfig, type Plugin } from "vite";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { en } from "./src/i18n/en";
@@ -9,16 +9,23 @@ const here = typeof import.meta.dirname === "string" ? import.meta.dirname : dir
 
 // wasm（不入库，见 scripts/build-wasm.mjs）：网页版识别（Rust 识别 + PDFium）→ public/redist/omr/，桌面版（TAURI_ENV_PLATFORM）与 DOLCE_NO_WASM 跳过；
 // 模型 / 格式 / 排版的 dolce-wasm → public/redist/dolce/，编辑器开机就载，一律要编。
-// 开发时编不出来只警告（缺 dolce-wasm 编辑器起不来，缺识别的网页版识别用不了）；构建时编不出来就失败。
+// 开发时编不出来只警告（缺 dolce-wasm 编辑器起不来，缺识别的网页版识别用不了）；构建时编不出来就失败——
+// 例外是没装 Rust 的机器：public/redist/ 里已有 `npm run fetch:wasm` 取来的预编译 wasm 时照常往下走。
 function buildOmrWasm(): Plugin {
+  const redistReady = () =>
+    ["dolce_wasm", "dolce_jcx_wasm", "dolce_export_wasm"].every(
+      (n) => existsSync(`${here}/public/redist/dolce/${n}.js`) && existsSync(`${here}/public/redist/dolce/${n}_bg.wasm`),
+    );
   const run = async (strict: boolean) => {
     // @ts-expect-error 构建脚本是无类型的 .mjs
     const { buildWasm } = (await import("./scripts/build-wasm.mjs")) as { buildWasm: () => void };
     try {
       buildWasm();
     } catch (e) {
-      if (strict) throw e;
+      if (strict && !redistReady()) throw e;
       console.warn(`[build-wasm] ${(e as Error).message}`);
+      if (redistReady()) console.warn("[build-wasm] 用 public/redist/ 里已有的预编译 wasm 继续（要更新：npm run fetch:wasm --force）");
+      else console.warn("[build-wasm] 缺 public/redist/dolce/*.wasm：没装 Rust 就先跑 npm run fetch:wasm");
     }
   };
   return { name: "build-omr-wasm", buildStart: () => run(true), configureServer: () => run(false) };

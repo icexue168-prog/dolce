@@ -128,7 +128,32 @@ w:我罪已_得赦免_
 
 ## 开发
 
-技术栈、构建命令、分层与模块地图见 [docs/架构.md](docs/架构.md)；需求与各模块说明见 [docs/](docs/)。
+**只想跑起来看界面**（不用装 Rust）：
+
+```bash
+npm install
+npm run fetch:wasm          # 取预编译的 wasm（简谱引擎，约 8 MB）
+npm run dev                 # 浏览器打开 http://localhost:5173
+```
+
+要试**图片 / PDF 识谱**再多取一份（约 27 MB）：
+
+```bash
+npm run fetch:wasm -- --with-omr
+```
+
+`fetch:wasm` 从线上站（GitHub Pages）的 `redist/` 取与源码同一次构建的产物，落到 `public/redist/`
+（不入库）；换了源码版本重跑一次即可，加 `--force` 覆盖重下，加 `DOLCE_REDIST_BASE=<地址>` 换源。
+
+**要改 Rust 侧**（模型、排版、识别）才需要 Rust 工具链，按下面走：
+
+```bash
+npm install
+npm run build:wasm          # 本地编 wasm（要 cargo + wasm32-unknown-unknown + 同版本 wasm-bindgen-cli）
+npm run dev
+```
+
+技术栈、全部构建命令、分层与模块地图见 [docs/架构.md](docs/架构.md)；需求与各模块说明见 [docs/](docs/)。
 回归脚本与测试语料不在本仓库。
 
 ## 致谢
