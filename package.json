@@ -1,0 +1,69 @@
+{
+  "name": "dolce",
+  "private": true,
+  "version": "0.9.0",
+  "type": "module",
+  "description": "开源简谱编辑与排版器：123 简谱格式、谱面可视化编辑、.jpwabc 与文本谱（番茄简谱 / 诗歌本动态谱）、ABC、MusicXML；本地识谱（简谱图片/PDF、五线谱 PDF）、简谱·五线谱混排、试听与 PPTX/MIDI/MusicXML/PDF/PNG 导出 · An open-source jianpu (numbered musical notation) editor & typesetter.",
+  "homepage": "https://lodebar2026.github.io/dolce/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lodebar2026/dolce.git"
+  },
+  "author": "lodebar2026",
+  "license": "MIT",
+  "keywords": [
+    "jianpu",
+    "numbered-notation",
+    "music-notation",
+    "sheet-music",
+    "musicxml",
+    "jpwabc",
+    "123-notation",
+    "visual-editing",
+    "fanqie-jianpu",
+    "jianpu-text",
+    "omr",
+    "staff-omr",
+    "abc-notation",
+    "pptx",
+    "tauri",
+    "svg"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "release": "bash scripts/release.sh",
+    "build:cli": "vite build --config vite.cli.config.ts",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "gen:types": "cd crates && cargo test -q --features ts -p dolce-model export_bindings",
+    "build:native": "cargo build --release --manifest-path native/textmeasure/Cargo.toml && node native/textmeasure/install.mjs",
+    "pack:cli": "node scripts/pack-cli.mjs",
+    "test": "node -e \"require('fs').existsSync('../dev/vitest.config.ts')||(console.error('单元测试用例在同级的本地私有仓库 ../dev，没有它就没有可跑的测试；识别的测试是 cd crates && cargo test'),process.exit(1))\" && vitest run --config ../dev/vitest.config.ts"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.14",
+    "@tauri-apps/api": "^2.12.4",
+    "@tauri-apps/plugin-dialog": "^2.8.3",
+    "@tauri-apps/plugin-fs": "^2.7.1",
+    "@tauri-apps/plugin-opener": "^2.7.2",
+    "codemirror": "^6.0.2",
+    "fflate": "^0.8.3",
+    "opencc-js": "^1.4.2",
+    "sharp": "^0.35.5",
+    "smplr": "^1.1.0"
+  },
+  "devDependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@tauri-apps/cli": "^2.12.3",
+    "@types/node": "^26.0.1",
+    "pdf-lib": "^1.17.1",
+    "playwright": "^1.64.1",
+    "typescript": "~5.6.2",
+    "vite": "^6.4.4",
+    "vitest": "^3.2.7"
+  }
+}

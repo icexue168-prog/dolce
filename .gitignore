@@ -1,0 +1,48 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+*.local
+
+# 程序产出统一放 out/：dist（网页构建）、cli（Node 侧构建）、pkg（OMR 包）、vision-ocr，
+# 以及回归/成书脚本的报告与缓存（pdf、staff、pptx、pdf-diff、pdf-pages、phrase-cache …）
+/out/
+
+# 测试语料与 GT 不入本仓库（语料本身是版权材料），实体在同级私有仓库 dev/testdata/，这里是指过去的符号链接。
+# testdata/ 只放语料与 GT；回归基线、快照、报告等派生数据在 dev/data/。
+/testdata
+
+# 网页版识别的 wasm（Rust 识别 + PDFium 的 wasm 版）：scripts/build-wasm.mjs 产出，不入库
+public/redist/omr
+public/redist/dolce
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# 国标（简谱/五线谱通用规范）原件与转出的 md，本地参考，不入库
+docs/规范/
+
+
+# ss 语法收敛的待办（本地保留，不入库）
+docs/ss-收敛待办.md
+
+
+# 回归脚本、语料与歌本样式：本地私有仓库（与本仓库同级的 dev/），不入库
+dev/
+
+# 旧编译目录（换 target 时挪开的），不入库
+/crates/target-old/

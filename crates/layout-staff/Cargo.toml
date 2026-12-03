@@ -1,0 +1,24 @@
+[package]
+name = "dolce-layout-staff"
+description = "悦谱 Dolce 的五线谱 / 混排引擎（照 src/mixed/）：读入建树 → 横向 / 分系统 / 纵向 → 画系统与简谱叠层 → 装页"
+version.workspace = true
+edition.workspace = true
+publish = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords.workspace = true
+categories.workspace = true
+
+[dependencies]
+dolce-engrave = { workspace = true }
+dolce-model = { workspace = true }
+serde.workspace = true
+serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[lints]
+workspace = true
+
+[package.metadata.docs.rs]
+rustdoc-args = ["--cfg", "docsrs"]

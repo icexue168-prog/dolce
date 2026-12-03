@@ -1,0 +1,30 @@
+[package]
+name = "dolce-wasm"
+description = "悦谱 Dolce 模型 / 格式 / 排版的 wasm 绑定（wasm-bindgen）：网页版主线程用，Node 门面 out/cli/dolce.js 也载这一份"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# 对拍探针（dev rs-diff.mjs 用）：只编进 out/dolce-probe/ 那份，网页与桌面载的 public/redist/dolce/ 不带
+probe = []
+
+[dependencies]
+dolce-engrave = { workspace = true }
+dolce-layout = { workspace = true }
+dolce-model = { workspace = true }
+dolce-layout-jianpu = { workspace = true }
+dolce-omr-core = { workspace = true }
+serde = { workspace = true }
+bincode.workspace = true
+# 分数、时刻过边界要逐位还原（TS 侧 JSON.stringify 出的是最短往返写法）
+serde_json = { version = "1", features = ["float_roundtrip"] }
+wasm-bindgen = "=0.2.120"
+js-sys = "0.3"
+console_error_panic_hook = "0.1"
+
+[lints]
+workspace = true
