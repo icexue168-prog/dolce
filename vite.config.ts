@@ -10,22 +10,32 @@ const here = typeof import.meta.dirname === "string" ? import.meta.dirname : dir
 // wasm（不入库，见 scripts/build-wasm.mjs）：网页版识别（Rust 识别 + PDFium）→ public/redist/omr/，桌面版（TAURI_ENV_PLATFORM）与 DOLCE_NO_WASM 跳过；
 // 模型 / 格式 / 排版的 dolce-wasm → public/redist/dolce/，编辑器开机就载，一律要编。
 // 开发时编不出来只警告（缺 dolce-wasm 编辑器起不来，缺识别的网页版识别用不了）；构建时编不出来就失败——
-// 例外是没装 Rust 的机器：public/redist/ 里已有 `npm run fetch:wasm` 取来的预编译 wasm 时照常往下走。
+// 例外是没装 Rust 的机器：`npm run fetch:wasm` 取来的预编译 wasm 已在 public/redist/ 时照常往下走。
 function buildOmrWasm(): Plugin {
-  const redistReady = () =>
-    ["dolce_wasm", "dolce_jcx_wasm", "dolce_export_wasm"].every(
-      (n) => existsSync(`${here}/public/redist/dolce/${n}.js`) && existsSync(`${here}/public/redist/dolce/${n}_bg.wasm`),
-    );
+  const has = (n: string) =>
+    existsSync(`${here}/public/redist/dolce/${n}.js`) && existsSync(`${here}/public/redist/dolce/${n}_bg.wasm`);
+  // 开机就载的那份（dolce_wasm）在就够了；.jcx 编解码与 PDF 导出那两份按需载，缺了只影响对应功能
+  const booted = () => has("dolce_wasm");
+  const lazy = () => ["dolce_jcx_wasm", "dolce_export_wasm"].filter((n) => !has(n));
+  let warned = new Set<string>(); // buildStart（每个 environment 各一趟）与 configureServer 都会跑，同一句别念几遍
+  const warn = (msg: string) => {
+    if (warned.has(msg)) return;
+    warned.add(msg);
+    console.warn(msg);
+  };
   const run = async (strict: boolean) => {
     // @ts-expect-error 构建脚本是无类型的 .mjs
     const { buildWasm } = (await import("./scripts/build-wasm.mjs")) as { buildWasm: () => void };
     try {
       buildWasm();
     } catch (e) {
-      if (strict && !redistReady()) throw e;
-      console.warn(`[build-wasm] ${(e as Error).message}`);
-      if (redistReady()) console.warn("[build-wasm] 用 public/redist/ 里已有的预编译 wasm 继续（要更新：npm run fetch:wasm --force）");
-      else console.warn("[build-wasm] 缺 public/redist/dolce/*.wasm：没装 Rust 就先跑 npm run fetch:wasm");
+      if (strict && !booted()) throw e;
+      warn(`[build-wasm] ${(e as Error).message}`);
+      if (!booted()) warn("[build-wasm] 缺 public/redist/dolce/dolce_wasm*：没装 Rust 就先跑 npm run fetch:wasm");
+      else {
+        warn("[build-wasm] 用 public/redist/ 里已有的预编译 wasm 继续（要更新：npm run fetch:wasm --force）");
+        if (lazy().length) warn(`[build-wasm] 还缺 ${lazy().join("、")}：.jcx 打开 / 导出 PDF 用不了，npm run fetch:wasm 补上`);
+      }
     }
   };
   return { name: "build-omr-wasm", buildStart: () => run(true), configureServer: () => run(false) };
