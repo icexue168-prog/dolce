@@ -41,8 +41,10 @@ docs/规范/
 docs/ss-收敛待办.md
 
 
-# 回归脚本、语料与歌本样式：本地私有仓库（与本仓库同级的 dev/），不入库
-dev/
+# 回归脚本、语料与歌本样式：本地私有仓库（与本仓库同级的 dev/），不入库。
+# 必须锚定到仓库根：不加 `/` 时 `dev/` 会把 `crates/dev/`（Rust 工作区成员 `dolce-dev`）一起忽略，
+# 那条路径不提交，CI 里 cargo 一上来就报 "failed to load manifest for workspace member"。
+/dev/
 
 # 旧编译目录（换 target 时挪开的），不入库
 /crates/target-old/
