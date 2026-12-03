@@ -111,17 +111,26 @@ async function download(rel) {
 }
 
 console.log(`从 ${BASE} 取 wasm（${files.length} 个文件）`);
-let bad = 0;
+const bad = []; // 缺了就起不来的（简谱引擎那几份）
+const softBad = []; // 只影响某一项功能的（识谱）
 for (const rel of files) {
   try {
     await download(rel);
   } catch (e) {
-    bad++;
-    console.log(`  ✗ ${rel}: ${e instanceof Error ? e.message : String(e)}`);
+    const msg = e instanceof Error ? e.message : String(e);
+    (rel.startsWith("redist/omr/") ? softBad : bad).push(rel);
+    console.log(`  ✗ ${rel}: ${msg}`);
   }
 }
-if (bad) {
-  console.log(`\n✗ ${bad} 个文件没取到（.part 留着，重跑会接着下）。可以换源：DOLCE_REDIST_BASE=<别的站> npm run fetch:wasm`);
+const hint = "（.part 留着，重跑会接着下；也可以换源：DOLCE_REDIST_BASE=<别的站> npm run fetch:wasm）";
+if (bad.length) {
+  console.log(`\n✗ ${bad.length} 个必需文件没取到${hint}`);
   process.exit(1);
+}
+if (softBad.length) {
+  // 识谱缺一份也还能用（缺 relaxed 那份还有普通那份，反之亦然），只是某些浏览器 / PDF 用不了
+  console.log(`\n! 识谱缺 ${softBad.length} 个：${softBad.map((f) => f.replace("redist/omr/", "")).join("、")}${hint}`);
+  console.log("  编辑器本身能跑，图片 / PDF 识谱会缺一份实现。");
+  process.exit(0);
 }
 console.log(`\n✓ 好了：public/redist/ 下已就位，直接 npm run dev`);
