@@ -1,5 +1,8 @@
 # 悦谱 Dolce：简谱 · 五线谱 · 歌谱识别与歌谱排版
 
+> **本仓库基于 [lodebar2026/dolce](https://github.com/lodebar2026/dolce)（MIT）的衍生版本**：在上游基础上加了和弦转调（顶栏 ♭/♯ 一键、和弦记号跟着移）、
+> 默认落到简谱档，以及「没装 Rust 也能跑」的 `npm run fetch:wasm`。原项目版权归 lodebar2026，许可条款见 [LICENSE](LICENSE)。
+
 **中文** | [English](README.en.md)
 
 > 开源的简谱、五线谱编辑器，带歌谱识别（图片 / PDF 识谱）与歌谱排版：写谱、识谱、排版、试听、导出，浏览器即开即用，也有 Windows / macOS 桌面版；界面中英双语。

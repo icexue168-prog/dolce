@@ -1,5 +1,10 @@
 # Dolce: Jianpu & Staff Notation Editor, Sheet Music Recognition (OMR) & Typesetting
 
+> **This repository is a derivative of [lodebar2026/dolce](https://github.com/lodebar2026/dolce) (MIT)**: it adds chord transposition
+> (one-semitone ♭/♯ buttons in the toolbar, chord symbols follow), opens scores in the jianpu view by default, and ships
+> `npm run fetch:wasm` so the app runs without a Rust toolchain. Copyright of the original project remains with lodebar2026;
+> see [LICENSE](LICENSE).
+
 [中文](README.md) | **English**
 
 > **Dolce** (悦谱) is an open-source editor and typesetter for **jianpu** (Chinese numbered musical notation) and
