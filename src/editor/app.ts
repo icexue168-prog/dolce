@@ -27,7 +27,7 @@ import type { JpwMeta, JpwRange } from "../omr/types";
 import { loadConverter, type HanDirection } from "../common/hanconv";
 import { convertScoreDoc, convertSourceText, detectHanDirection } from "../model/hanconv";
 import { isTauriRuntime } from "./fileio";
-import { isProjectFile } from "../common/filetypes";
+import { isProjectFile, isImageFile } from "../common/filetypes";
 import { ensureJcx, jcxReady } from "../common/jcx";
 import { diffRegion } from "../common/lines";
 import type { Draft } from "./autosave";
@@ -37,17 +37,20 @@ import { SyncView } from "./syncview";
 import { StyleState, type RenderSettings } from "./stylestate";
 import { VisualEditController, type VisualHost } from "./visual/controller";
 import { visualCursorExtension } from "./visual/cursor";
+import { tonicName } from "./visual/transpose";
 import { hitThroughOverlay } from "./visual/overlay";
 import type { EditDialect } from "./visual/dialect";
 import { planSave } from "../convert/capability";
 import { docFormatOfName, hasLines, isMultiPartXml, jianpuLineStarts, jianpuPaintRequest, lineStartsRequest, singleVoice, staffPaintRequest, visibleStaffDoc, type JianpuSource } from "./paintreq";
 import { unpackProject } from "./omrproject";
 import { dropEmbeddedLayout } from "../model/xmlsurface";
+import { hasHarmonies } from "../model/chordshift";
 import { CONVERT_TARGETS, isConvertTarget, targetSpec, type ConvertTarget } from "../convert/targets";
 import { t, type MsgKey } from "../i18n";
 import { singFromLyrics, type SingFitReport } from "../layout/rustlayout";
 import { applySingFit, songAtOffset } from "./singapply";
 import { applyOverlay, overlayOf, type SingOverlay } from "./singoverlay";
+import type { RecogInput } from "./omrctl";
 
 /** 按歌词生成演唱顺序的预览（`App.previewSingFromLyrics`）。 */
 export interface SingPreview {
@@ -104,8 +107,10 @@ export class App implements OmrHost, PlaybackHost, FormatHost, FormatSwitchHost,
   /** 当前编辑的是哪种源格式。每种格式的差异全在 `editor/formats.ts` 的适配器表里，
    *  **不要在这里再长出 `docFormat === …` 的三目式**。 */
   docFormat: DocFormatId = "jpwabc";
-  /** 文本谱当前的排版输出：`slide` = 展开、`print` = 原样（名字沿用存量设置）。 */
-  originalProfile: "print" | "slide" = "slide";
+  /** 文本谱当前的排版输出：`slide` = 展开（投影）、`print` = 原样（简谱）。名字沿用存量设置。
+   *  **默认给 `print`**：打开一份谱，第一眼要看到完整谱面（调号、拍号、和弦、速度）；
+   *  `slide` 是投屏/导出用的特殊档（一行一句、不画和弦），落在它上面会被误当成「谱子没识别出来」。 */
+  originalProfile: "print" | "slide" = "print";
   /** 简谱版面档：`normal` = 当前观感；`pptx` = 排版重构之前的笔画（导出 PPTX 用的那一档）。 */
   jpProfile: JpProfileName = "pptx";
   /** 最近一次排版用的 `.Layout` 分页描述（导出 PPTX 按投影档另排一遍时要用同一份）。 */
@@ -636,8 +641,21 @@ export class App implements OmrHost, PlaybackHost, FormatHost, FormatSwitchHost,
       }
       this.renderPages();
       this.syncView.bindEls();
+      this._syncTransposeKey();
       return true;
     })());
+  }
+
+  /** 顶栏移调组中间那个「1=D」：当前调（没有调号写 `1 = ?`）。每次排版完跟着更新，点 ♭/♯ 立刻看到结果。
+   *  顺手同步「和弦…」的可用性：这份谱一个和弦都没有时点它只会弹一句提示。 */
+  private _syncTransposeKey(): void {
+    const doc = this.partsDoc();
+    const song = doc?.songs[0];
+    const fifths = song?.key?.fifths ?? song?.parts[0]?.measures[0]?.attrs?.key?.fifths;
+    const el = document.getElementById("transpose-key");
+    if (el) el.textContent = fifths === undefined ? "1 = ?" : `1 = ${tonicName(fifths)}`;
+    const btn = document.getElementById("btn-chord-transpose") as HTMLButtonElement | null;
+    if (btn) btn.disabled = !hasHarmonies(doc);
   }
 
   /** `scoredoc` 那一路（文本谱、123、ABC、jcx、jianpu-ly、MusicXML）的重排：解析 → 闸门 → 排版 → 报诊断。
@@ -675,10 +693,16 @@ export class App implements OmrHost, PlaybackHost, FormatHost, FormatSwitchHost,
     this.syncView.buildIndex(doc);
     // 解析告警不拦排版，但要让用户看得见（谱面往往仍然是对的）；排版失败的话由失败提示盖过
     this._reportDiagnostics(diagLabel, doc.diagnostics);
-    return this._layoutJianpu(req, (e) => {
+    const ok = await this._layoutJianpu(req, (e) => {
       console.error(`${what}排版失败`, e);
       this.setStatus(t("status.layoutFailed", { what, error: (e instanceof Error ? e.message : String(e)) }));
     });
+    // 投影档（展开版）本来就不画和弦：谱上明明有和弦却看不见，最容易被当成「谱子没识别出来」。
+    // 只在没有诊断（状态栏空着）时提示，别盖掉真正的解析告警。
+    if (ok && this.layoutMode === "expanded" && !doc.diagnostics.length && hasHarmonies(doc)) {
+      this.setStatus(t("status.slideHidesChords"));
+    }
+    return ok;
   }
 
   /** 简谱两档排的那份源（`.jpwabc` 是排版器那份模型）。没有文档时返回 null。 */
@@ -1344,6 +1368,14 @@ export class App implements OmrHost, PlaybackHost, FormatHost, FormatSwitchHost,
     return this.whenIdle();
   }
 
+  /** 「打开文件」对话框里选到图片 / PDF（`FileSession.openFile`）：直接进图片识谱。
+   *  与开始页「图片识谱」同一个控制器；识别落地由 `OmrHost.importOmrDoc` / `adoptStaffXml` 做，这里只转发。 */
+  async recognizeImages(files: RecogInput[]): Promise<boolean> {
+    const prepared = await this.omr.prepareInputs(files);
+    if (!prepared) return false;
+    return this.omr.recognizeFiles(prepared);
+  }
+
   /** 用户**亲手打开** MusicXML 之后调（打开对话框、拖入；重开上次文件与回归脚本不走这里）：按设置转成默认编辑格式
    *  （`openInEditFormat`）；保持 MusicXML 的，单声部进五线谱档。 */
   async promptMusicXmlImport(notes: readonly string[] = []): Promise<void> {
@@ -1416,6 +1448,12 @@ export class App implements OmrHost, PlaybackHost, FormatHost, FormatSwitchHost,
   }
 
   private _importBytes(bytes: Uint8Array, name: string): void {
+    // 图片 / PDF 不是谱面文本：塞进代码区只会是一屏乱码（看起来就像「无法识别」）。
+    // 正常路径在 `FileSession.openFile` 里就转去识谱了，这里只兜住拖放/恢复上次文件这些旁路。
+    if (isImageFile(name)) {
+      this.setStatus(t("status.imageNeedsOmr", { name }));
+      return;
+    }
     // 认格式与无头排版会话同一套（`paintreq.ts::docFormatOfName`）
     const fmt = docFormatOfName(name);
     // ABC 记谱：**原文就是源格式**，原生解析直接进编辑器（`formats.ts` 的 ABC 适配器），不再转 MusicXML。

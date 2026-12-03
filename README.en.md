@@ -50,7 +50,7 @@ The interface is available in **English and Chinese**: it follows your browser l
   tempo, and set barline styles, endings (voltas) and jump marks.
 - Lyric entry syllable by syllable (Space moves to the next note; typed Chinese characters are spread one per
   note), chord symbols, text and dynamics; tuplets; copy and paste (rewritten by scale degree across formats) and
-  `R` to repeat a selection; jump by measure or to a measure number; transpose the whole piece or a selection.
+  `R` to repeat a selection; jump by measure or to a measure number; transpose the whole piece or a selection (chord symbols can move along), or transpose the chords alone with the key left as printed — the capo case.
 - **Selection readout.** Shows the part, measure and beat, pitch name and scale degree, and duration of the
   selected element.
 - **Parts panel (choral scores).** Add, remove, reorder and rename parts, set clefs and transposing instruments,
@@ -113,6 +113,7 @@ The interface is available in **English and Chinese**: it follows your browser l
   - *Jianpu*: laid out as printed, with verses stacked under the notes, for print.
   - *Staff*: Western staff notation.
   - *Mixed*: staff notation with a jianpu layer on top.
+  Documents open in the **Jianpu** view by default (full score: key, time signature, chord symbols, tempo). Projection is the special view for screens and draws no chord symbols.
 - **Layouts** (`%%layout` in 123 / ABC, modelled on Dorico's layouts): each view keeps its own line-break mode (as written, by phrase,
   N bars per line, or filled), rows per page and its own line and page breaks. Breaks refer to sections and may fall mid-bar; in Projection
   they can apply to one pass only. Select a note on the score and press `Enter` / `Shift+Enter` to add a line or page break (a section is split

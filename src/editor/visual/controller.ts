@@ -20,16 +20,17 @@ import { midiOf, NotePreview } from "./preview";
 import type { EditDialect, NoteDuration } from "./dialect";
 import {
   addSustain, clearBeams, deleteEntries, double, dropInlineSustain, type EditCtx, type EditOutcome, groupEnd, halve, insertNote, insertToken,
-  attachedTextOf, chordEntryOf, DYNAMICS, chordNameOf, insertLetter, isError, noteCtx, retargetToken, setAttachedText, setChordName, shiftSemitones, toggleTupletText, spacedInsert, noteSpans, notesIn, setAccidental, setDegree, setLetter, shiftOctave, stepDegree, stepSemitone, toggleDeco, toggleDot, toggleSlur, toggleTie,
+  attachedTextOf, chordEntryOf, DYNAMICS, chordNameOf, insertLetter, isError, noteCtx, retargetToken, setAttachedText, setChordName, toggleTupletText, spacedInsert, noteSpans, notesIn, setAccidental, setDegree, setLetter, shiftOctave, stepDegree, stepSemitone, toggleDeco, toggleDot, toggleSlur, toggleTie,
 } from "./ops";
 import { keyHit, VISUAL_ACTIONS, type VisualAction, type VisualMode } from "./keys";
 import { type Clip, clipFor, itemsToText, setClip } from "./clipboard";
-import { beamGroupOf, clipOfChords, directionTextOf, locate, measureCtx } from "../../model/edit";
+import { beamGroupOf, clipOfChords, directionTextOf, locate, measureCtx, transposeFifths } from "../../model/edit";
 import { pitchAt } from "../omrlinks";
 import { showConfirmDialog } from "../dialogs";
 import { moveAttachedText, moveSlurText, shiftLyricText } from "./moves";
 import { harmonyText } from "../../model/jianpu";
-import { showTransposeDialog, transposeText } from "./transpose";
+import { hasChordEntries, showChordTransposeDialog, showTransposeDialog, shiftSelection, tonicName, transposeText } from "./transpose";
+import { hasHarmonies } from "../../model/chordshift";
 import { lyricTextOf, setLyricText } from "./lyrics";
 import { selectionInfo } from "./selinfo";
 import { type InlineDone, inlineEditing, openInlineEditor } from "./inline";
@@ -1691,6 +1692,7 @@ export class VisualEditController {
       case "edit.paste": return this.paste(clipFor(null), null);
       case "edit.repeat": return this.repeat();
       case "edit.transpose": return this.transpose();
+      case "edit.chordTranspose": return this.chordTranspose();
       case "edit.transcribe": return runTranscription(this.host, this, () => this.editCtx(true));
       case "lyric.entry": return this.startLyrics();
       case "chord.entry": return this.startChords();
@@ -2161,24 +2163,85 @@ export class VisualEditController {
     return [...new Set(this.selectedEntries().filter((e) => e.kind === "note").map((e) => e.id))];
   }
 
-  /** 移调对话框：全曲换调或选中的音移几个半音（`transpose.ts`）。 */
-  private transpose(): boolean {
+  /** 移调对话框：全曲换调或选中的音移几个半音，和弦记号可一起移（`transpose.ts`）。 */
+  transpose(): boolean {
     const doc = this.host.syncDoc();
     const song = doc?.songs[0];
     const fifths = song?.key?.fifths ?? song?.parts[0]?.measures[0]?.attrs?.key?.fifths ?? 0;
     const sel = this.host.view.state.selection.main;
     const hasSel = !sel.empty && this.selectedEntries().some((e) => e.kind === "note");
-    showTransposeDialog(fifths, hasSel, (whole, n) => {
+    const c0 = this.host.modelEditing() ? null : this.editCtx(true);
+    const hasChords = c0 ? hasChordEntries(c0) : hasHarmonies(doc);
+    showTransposeDialog(fifths, hasSel, hasChords, (whole, n, opts) => {
       this.host.scorePane.focus({ preventScroll: true });
       if (!this.host.syncFresh()) void this.host.reloadNow();
       if (this.host.modelEditing()) {
-        transposeModel(this.modelCtx, whole, n);
+        transposeModel(this.modelCtx, whole, n, opts);
         return;
       }
       const c = this.editCtx();
       if (!c) return;
-      if (whole) this.apply(transposeText(c, n));
-      else this.editNotes((cc, f, t) => shiftSemitones(cc, f, t, n), true);
+      if (whole) this.apply(transposeText(c, n, opts));
+      else this.editNotes((cc, f, t) => shiftSelection(cc, f, t, n, opts), true);
+    });
+    return true;
+  }
+
+  /**
+   * 顶栏「♭ / ♯」：整曲（有选区就只移选区）移 n 个半音，**和弦跟着移**——不弹对话框，一步到位。
+   * 与 `transpose()` 同一条落地路径，只是度数由按钮给（`chords` 只在这份谱真有和弦时才打开）。
+   */
+  transposeStep(n: number): boolean {
+    if (!n) return true;
+    const doc = this.host.syncDoc();
+    const song = doc?.songs[0];
+    const fifths = song?.key?.fifths ?? song?.parts[0]?.measures[0]?.attrs?.key?.fifths ?? 0;
+    const c0 = this.host.modelEditing() ? null : this.editCtx(true);
+    const hasChords = c0 ? hasChordEntries(c0) : hasHarmonies(doc);
+    const opts = hasChords ? { chords: true } : {};
+    const sel = this.host.view.state.selection.main;
+    const whole = sel.empty || !this.selectedEntries().some((e) => e.kind === "note");
+    this.host.scorePane.focus({ preventScroll: true });
+    if (!this.host.syncFresh()) void this.host.reloadNow();
+    if (this.host.modelEditing()) {
+      transposeModel(this.modelCtx, whole, n, opts);
+    } else {
+      const c = this.editCtx();
+      if (!c) return true;
+      if (whole) this.apply(transposeText(c, n, opts));
+      else this.editNotes((cc, f, t) => shiftSelection(cc, f, t, n, opts), true);
+    }
+    this.host.setStatus(
+      tr("tp.stepDone", { n: n > 0 ? `+${n}` : String(n), from: tonicName(fifths), to: tonicName(transposeFifths(fifths, n)) }),
+    );
+    return true;
+  }
+
+  /** 和弦转调对话框：只换和弦名，调号可跟着换也可以不动（变调夹那种用法）。 */
+  chordTranspose(): boolean {
+    const doc = this.host.syncDoc();
+    const song = doc?.songs[0];
+    const fifths = song?.key?.fifths ?? song?.parts[0]?.measures[0]?.attrs?.key?.fifths ?? 0;
+    const c0 = this.host.modelEditing() ? null : this.editCtx(true);
+    if (!(c0 ? hasChordEntries(c0) : hasHarmonies(doc))) {
+      this.host.setStatus(tr("ct.noChord"));
+      return true;
+    }
+    const sel = this.host.view.state.selection.main;
+    const entries = this.selectedEntries();
+    const hasSel = !sel.empty && entries.length > 0;
+    showChordTransposeDialog(fifths, hasSel, (whole, n, opts) => {
+      this.host.scorePane.focus({ preventScroll: true });
+      if (!this.host.syncFresh()) void this.host.reloadNow();
+      if (this.host.modelEditing()) {
+        transposeModel(this.modelCtx, whole, n, opts);
+        return;
+      }
+      const c = this.editCtx();
+      if (!c) return;
+      // 「选中的和弦」：选区里的和弦名，以及选中的音上面挂着的那些（和弦名写在音前面，常在选区外）
+      const ids = new Set(entries.map((e) => e.id));
+      this.apply(transposeText(c, n, whole ? opts : { ...opts, range: { from: sel.from, to: sel.to }, ids }));
     });
     return true;
   }

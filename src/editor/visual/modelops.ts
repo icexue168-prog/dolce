@@ -19,6 +19,8 @@ import { EDIT_HOOKS } from "../modelbridge";
 import type { SyncEntry, SyncIndex } from "../sync";
 import type { NoteDuration } from "./dialect";
 import type { VisualAction } from "./keys";
+import type { TransposeOpts } from "./transpose";
+import { transposeChordHarmonies, transposeDocHarmonies } from "../../model/chordshift";
 import { t as tr } from "../../i18n";
 import { msg, msgText } from "../../model/msg";
 import { diffRegion } from "../../common/lines";
@@ -250,15 +252,38 @@ export function pasteModel(ctx: ModelActionCtx, items: readonly ClipItem[]): boo
   });
 }
 
-/** 移调（`transpose.ts` 的对话框）：全曲换调（音、调号一起移），或选中的音移几个半音。 */
-export function transposeModel(ctx: ModelActionCtx, whole: boolean, n: number): boolean {
-  if (whole) return commit(ctx, (doc) => transposeScore(doc, n, EDIT_HOOKS));
-  const ids = selectedNotes(ctx);
+/** 移调（`transpose.ts` 的对话框）：全曲换调（音、调号一起移），或选中的音移几个半音。
+ *  `opts.chords` 时和弦记号一起移（`model/chordshift.ts`，与音、调号同一趟改完，一步撤销）；
+ *  `opts.chordsOnly` 时只换和弦、调号与音都不动（变调夹那种用法）。 */
+export function transposeModel(ctx: ModelActionCtx, whole: boolean, n: number, opts: TransposeOpts = {}): boolean {
+  const spelling = opts.spelling ?? "auto";
+  if (whole) {
+    return commit(ctx, (doc) => {
+      const r: ModelEdit = opts.chordsOnly ? { select: [] } : transposeScore(doc, n, EDIT_HOOKS);
+      if (isEditError(r)) return r;
+      const moved = opts.chords ? transposeDocHarmonies(doc, n, { spelling }) : 0;
+      if (opts.chordsOnly && moved === 0) return { error: msg("ct.noChord") };
+      return r;
+    });
+  }
+  // 只换和弦时，选中的是「和弦记号」本身也算（`mark` 条目的 id 就是宿主音符）
+  const ids = opts.chordsOnly
+    ? ctx.selectedEntries().filter((e) => e.kind === "note" || e.kind === "mark").map((e) => e.id)
+    : selectedNotes(ctx);
   if (!ids.length) {
-    ctx.setStatus(tr("ve.selectToMove"));
+    ctx.setStatus(tr(opts.chordsOnly ? "ve.selectChord" : "ve.selectToMove"));
     return true;
   }
-  return commit(ctx, (doc) => shiftSemitones(doc, ids, n, EDIT_HOOKS), true);
+  return commit(ctx, (doc) => {
+    const r: ModelEdit = opts.chordsOnly ? { select: [] } : shiftSemitones(doc, ids, n, EDIT_HOOKS);
+    if (isEditError(r)) return r;
+    // 选中的音上的和弦跟着移（没有和弦就什么也不做）
+    if (opts.chords) {
+      const moved = transposeChordHarmonies(doc, ids, n, { spelling });
+      if (opts.chordsOnly && moved === 0) return { error: msg("ct.noChord") };
+    }
+    return r;
+  }, !opts.chordsOnly);
 }
 
 /** 歌词录入：和弦 `id` 第 `verse` 段写成 `text`（`model/edit.ts::setLyric`），写完选中这个音。 */

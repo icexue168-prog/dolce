@@ -209,6 +209,11 @@ async function boot() {
     hanziBtn.addEventListener("click", () => showHanConvDialog(app));
   }
   on("btn-sing", () => showSingDialog(app));
+  // 移调：♭ / ♯ 一步一个半音（调号与和弦一起走，有选区就只移选区），「移调…」开对话框选度数 / 变调夹
+  on("btn-transpose-down", () => app.visual.transposeStep(-1));
+  on("btn-transpose-up", () => app.visual.transposeStep(1));
+  on("btn-transpose-more", () => app.visual.transpose());
+  on("btn-chord-transpose", () => app.visual.chordTranspose());
   on("btn-export", () => showExportDialog(app));
   on("btn-help", () => showHelpDialog(app));
   // 顶栏的应用级四项在手机宽度收进「⋯」（电脑上那个钮不显示，四项照常排在顶栏）

@@ -77,7 +77,7 @@
             "源码编辑 + 实时排版预览：123、.jpwabc、文本谱（番茄简谱 / 诗歌本动态谱）、ABC、jianpu-ly 文本谱五种文本格式，语法高亮与诊断",
             "123 简谱格式：简谱的 ABC 方言，字段头与反复、房号、多声部、演唱顺序沿用 ABC，音乐体用简谱数字，纯文本 UTF-8，适合手写",
             "谱面可视化编辑：直接在谱面上改唱名、八度、升降号、时值、小节线、圆滑线 / 延音线、延长号、重音与换行换页，改动落回源码；键位对齐常见打谱软件",
-            "录入与编辑：歌词逐字录入、和弦名、文字与力度、连音；复制粘贴（跨格式按唱名重写）与 R 重复；全曲移调或选区移半音；按小节跳、跳到第几小节",
+            "录入与编辑：歌词逐字录入、和弦名、文字与力度、连音；复制粘贴（跨格式按唱名重写）与 R 重复；全曲移调或选区移半音（和弦记号可一起移）、和弦转调；按小节跳、跳到第几小节",
             "小节操作：插入 / 追加 / 删除小节，换调号、拍号、速度，小节线样式、房号与跳转记号",
             "声部面板（合唱谱）：增删、排序、改名、谱号、移调乐器、拆分 / 合并闭合谱、歌词复制、隐藏声部；试听静音、独奏、各声部音量",
             "简谱图片识别（OMR）：照片、截图、扫描 PDF 转 123 简谱，含歌词逐字对位、页眉识别、四声部分声部；本地离线运行",
@@ -171,7 +171,7 @@
               "name": "怎么给简谱移调？",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "在谱面上用「移调」（编辑菜单或快捷键）：可以全曲换调——简谱是首调唱名，只改调号、数字不变，ABC 和 MusicXML 的音一起移过去；也可以只把选中的音上下移几个半音。移调可撤销。"
+                "text": "在谱面上用「移调」（编辑菜单或快捷键）：可以全曲换调——简谱是首调唱名，只改调号、数字不变，ABC 和 MusicXML 的音一起移过去；也可以只把选中的音上下移几个半音。和弦记号是绝对音名，勾上「和弦记号一起移」就跟着换（双排、替代和弦、斜线低音一起）；只想换和弦、调号不动（变调夹那种用法）用「和弦转调」。移调可撤销。"
               }
             },
             {
@@ -279,6 +279,14 @@
             </select>
             <span class="select-chevron" aria-hidden="true">⌄</span>
           </label>
+        </div>
+        <div id="transpose-tools" class="tool-group">
+          <span class="tool-label" data-i18n="toolbar.transposeGroup">移调</span>
+          <button id="btn-transpose-down" class="icon-button transpose-step" title="整曲降半音：调号与和弦一起移（有选区就只移选区）" data-i18n-title="toolbar.transposeDown.title" aria-label="降半音" data-i18n-aria="toolbar.transposeDown">♭</button>
+          <span id="transpose-key" class="transpose-key" title="当前调">1=D</span>
+          <button id="btn-transpose-up" class="icon-button transpose-step" title="整曲升半音：调号与和弦一起移（有选区就只移选区）" data-i18n-title="toolbar.transposeUp.title" aria-label="升半音" data-i18n-aria="toolbar.transposeUp">♯</button>
+          <button id="btn-transpose-more" class="icon-text" title="移调：选度数、只移和弦（变调夹）" data-i18n-title="toolbar.transposeMore.title" data-i18n="toolbar.transposeMore">移调…</button>
+          <button id="btn-chord-transpose" class="icon-text" title="和弦转调：只移和弦名，调号可以不动（变调夹那种用法）" data-i18n-title="toolbar.chordTranspose.title" data-i18n="toolbar.chordTranspose">和弦…</button>
         </div>
         <div class="tool-group context-tool-group playback-tools">
           <span class="tool-label" data-i18n="toolbar.listen">试听</span>

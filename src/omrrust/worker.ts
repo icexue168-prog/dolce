@@ -49,9 +49,20 @@ export type Reply =
 
 const url = (rel: string) => new URL(rel, self.location.href).href;
 
-async function bytes(path: string): Promise<Uint8Array> {
+/** 取资源。**开发服务器 / 静态托管对不存在的路径会回 index.html（200）**：不挡的话 wasm 胶水被当 JS 解析，
+ *  报出来是一句没头没脑的 `Unexpected token '<'`，看不出是资源没生成。这里按 content-type 认出来，
+ *  直接说「哪个文件缺了、该跑哪一步」。 */
+async function get(path: string): Promise<Response> {
   const r = await fetch(url(path));
   if (!r.ok) throw new Error(`取 ${path} 失败（${r.status}）`);
+  if ((r.headers.get("content-type") ?? "").includes("text/html")) {
+    throw new Error(`缺 ${path}（服务器回的是网页）：先跑 npm run build:wasm 生成 redist/omr`);
+  }
+  return r;
+}
+
+async function bytes(path: string): Promise<Uint8Array> {
+  const r = await get(path);
   return new Uint8Array(await r.arrayBuffer());
 }
 
@@ -59,8 +70,7 @@ async function bytes(path: string): Promise<Uint8Array> {
  *  它的 wasm 导出表是脚本内的局部量，pdfium-render 要从 `Module.wasmExports` 拿，顺手挂上；
  *  这一版只导出 `FPDF_InitLibrary`，pdfium-render 认 `PDFium_Init`，补个别名。 */
 async function loadPdfium(): Promise<object> {
-  const r = await fetch(url(`${OMR_DIR}pdfium.js`));
-  if (!r.ok) throw new Error(`取 PDFium 失败（${r.status}）`);
+  const r = await get(`${OMR_DIR}pdfium.js`);
   const text = `${await r.text()}\n;Module.__wasmExports = () => wasmExports;`;
   return new Promise((resolve, reject) => {
     const Module: Record<string, unknown> = {
@@ -89,8 +99,7 @@ const OMR_NAME = RELAXED ? "dolce_omr_wasm_relaxed" : "dolce_omr_wasm";
 
 /** 识别模块的胶水按文本取来、从 Blob 地址 import（开发服务器不让把 public/ 下的脚本当模块加载）。 */
 async function loadOmr(): Promise<OmrWasm> {
-  const r = await fetch(url(`${OMR_DIR}${OMR_NAME}.js`));
-  if (!r.ok) throw new Error(`取识别模块失败（${r.status}）`);
+  const r = await get(`${OMR_DIR}${OMR_NAME}.js`);
   const blob = URL.createObjectURL(new Blob([await r.text()], { type: "text/javascript" }));
   try {
     return (await import(/* @vite-ignore */ blob)) as OmrWasm;

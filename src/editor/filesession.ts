@@ -5,7 +5,7 @@
 // `openProject` / `adoptText`）也仍是 App 的事。
 
 import { isTauriRuntime, saveBytes } from "./fileio";
-import { DOC_EXT, acceptAttr, isMidiFile, isProjectFile } from "../common/filetypes";
+import { DOC_EXT, IMAGE_EXT, acceptAttr, isImageFile, isMidiFile, isProjectFile } from "../common/filetypes";
 import { clearDraft, loadDraft, saveDraft, type Draft } from "./autosave";
 import { formatOf, type DocFormatId, type FormatAdapter } from "./formats";
 import { describeLosses, planSave } from "../convert/capability";
@@ -17,6 +17,7 @@ import { ensureJcx } from "../common/jcx";
 import { t } from "../i18n";
 import { targetLabel } from "../i18n/labels";
 import type { ScoreDoc } from "../model/doc";
+import type { RecogInput } from "./omrctl";
 
 /** 文件会话向 App 要的那些能力（**列全**）。 */
 export interface FileHost {
@@ -29,6 +30,8 @@ export interface FileHost {
   importBytes(bytes: Uint8Array, name: string): void;
   /** MIDI 不走 `importBytes`：先问量化选项，落地后不记路径（存不回 .mid） */
   openMidi(bytes: Uint8Array, path: string): Promise<boolean>;
+  /** 图片 / PDF 也不走 `importBytes`：直接进图片识谱（同一个对话框里选到图片时用，省得用户先去开始页换入口） */
+  recognizeImages(files: RecogInput[]): Promise<boolean>;
   openProject(bytes: Uint8Array, name: string, opts?: { draft?: boolean }): Promise<boolean>;
   adoptText(format: DocFormatId, text: string, filePath: string | null): void;
   readonly style: { loadBookSheet(): Promise<void> };
@@ -90,6 +93,7 @@ export class FileSession {
       if (typeof sel !== "string") return false;
       const bytes = await readFile(sel);
       if (isMidiFile(sel)) return await this.host.openMidi(bytes, sel);
+      if (isImageFile(sel)) return await this.host.recognizeImages([{ bytes, name: sel }]);
       this.host.importBytes(bytes, sel);
       this.host.filePath = sel;
       this.rememberLastFile(sel);
@@ -107,7 +111,9 @@ export class FileSession {
         resolve(opened);
       };
       input.type = "file";
-      input.accept = acceptAttr(DOC_EXT);
+      // 图片也收：同一张对话框里选到 jpg/png/pdf 就直接进图片识谱。
+      // 以前只收文档扩展名，图片是灰的、选不中——用户会以为「jpg 无法识别」。
+      input.accept = acceptAttr([...DOC_EXT, ...IMAGE_EXT]);
       input.onchange = async () => {
         changeStarted = true;
         const file = input.files?.[0];
@@ -115,6 +121,11 @@ export class FileSession {
         const buf = new Uint8Array(await file.arrayBuffer());
         if (isMidiFile(file.name)) {
           finish(await this.host.openMidi(buf, file.name));
+          return;
+        }
+        // 图片 / PDF：直接识别（不当文本解析，否则二进制进代码区就是一屏乱码）
+        if (isImageFile(file.name) || file.type.startsWith("image/")) {
+          finish(await this.host.recognizeImages([{ bytes: buf, mime: file.type, name: file.name }]));
           return;
         }
         this.host.importBytes(buf, file.name);

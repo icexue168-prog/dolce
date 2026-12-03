@@ -231,6 +231,13 @@ button:focus-visible, select:focus-visible {
 #toolbar button:disabled { color: #555; cursor: not-allowed; }
 #toolbar .icon-button { width: 30px; padding: 0; font-size: 17px; }
 #toolbar .icon-text { display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+/* 移调组的 ♭ / ♯：带底和边框，一眼看出是能点的步进键（不是标签） */
+#toolbar .transpose-step {
+  width: 26px; min-width: 26px; padding: 0; font-size: 18px; line-height: 1;
+  background: var(--panel-raised); color: var(--text); border: 1px solid var(--border);
+}
+#toolbar .transpose-step:hover:not(:disabled) { background: var(--green); color: var(--black); border-color: var(--green); }
+#toolbar .transpose-step:active:not(:disabled) { transform: translateY(1px); }
 #toolbar .playback-button { width: 78px; min-width: 78px; justify-content: center; }
 #toolbar .playback-button:disabled { color: var(--text-secondary); cursor: wait; }
 .playback-icon {
@@ -274,6 +281,8 @@ button:focus-visible, select:focus-visible {
 }
 .play-progress::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text); }
 #toolbar .play-time { padding: 0 4px; font-variant-numeric: tabular-nums; min-width: 78px; }
+/* 移调组中间那个「1=D」：只读显示当前调，点 ♭/♯ 就地更新 */
+#toolbar .transpose-key { min-width: 40px; text-align: center; font-size: 12px; font-weight: 700; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 #toolbar .sep { width: 1px; height: 22px; flex: 0 0 auto; background: var(--border); margin: 0 2px; }
 .toolbar-spacer { flex: 1 1 auto; min-width: 12px; }
 .mobile-view-switch { display: none; }
